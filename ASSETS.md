@@ -2,9 +2,9 @@
 
 2026-10-25 参考用户提供的页面图调整布局、暖色柔光和仪表样式；参考文件仅保存在项目 work/design-reference.jfif，没有把页面截图当作运行界面。新增服务器插画、比例环、资源弧线及网速方向图形由 SummaryArt.vue、MetricBar.vue 和 CSS/SVG 绘制，不依赖图片服务或新增接口。
 
-当前主题使用 assets/makima-background.png，由 src/views/Dashboard.vue 引用，构建时输出为 dist/assets/makima-background-CAI0-wAu.png。它是使用内置 image_gen 生成并调整构图的《电锯人》玛琪玛原创同人插画，未从动漫官网或其他站点下载，也未使用 CLI/API 密钥流程。
+当前主题使用 assets/makima-background.png，由 src/views/Dashboard.vue 和 src/views/ServerDetail.vue 共同引用，构建时输出为 dist/assets/makima-background-CAI0-wAu.png。它是使用内置 image_gen 生成并调整构图的《电锯人》玛琪玛原创同人插画，未从动漫官网或其他站点下载，也未使用 CLI/API 密钥流程。
 
-最终构图中人物位于左侧：铜红色头发与辫子、圈纹金色眼睛、白衬衫和黑色领带；右侧保留较安静的日落城市背景，供页面中的 CHAINSAW MAN 标题使用。文字、标志、锯齿边框和卡片装饰由 HTML/SVG/CSS 绘制。
+最终构图中人物位于左侧：铜红色头发与辫子、圈纹金色眼睛、白衬衫和黑色领带；右侧保留较安静的日落城市背景，供页面中的 CHAINSAW MAN 标题使用。详情页通过 CSS 将同一张插画水平翻转，人物置于右侧。标题字形、站点标志和功能图标分别由 PosterTitle.vue、BrandMark.vue 和 ThemeIcon.vue 使用内联 SVG 绘制，无需额外字体或远程图片。
 
 原始图片为 1,969,975 字节。主题使用本地文件，不依赖外链图床；后台自定义背景仍可覆盖默认背景。图片只属于静态页面资源，不增加监控 API 请求或轮询。站点名称继续读取后台配置，动漫标题属于主题装饰，不代表官方授权。
 

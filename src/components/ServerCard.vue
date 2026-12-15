@@ -1,5 +1,6 @@
 <script setup>
 import {computed} from 'vue'
+import ThemeIcon from './ThemeIcon.vue'
 import MetricBar from './MetricBar.vue'
 import SparkChart from './SparkChart.vue'
 import {bytes,percent,isOnline,price,probeLines} from '../utils/metrics.js'
@@ -30,9 +31,12 @@ const osFile=computed(()=>{const os=String(props.server.os||'').toLowerCase(); c
     <div class="card-metrics">
       <MetricBar gauge label="CPU" :value="typeof server.cpu==='number'?server.cpu:null"/>
       <MetricBar gauge :label="t('内存','Memory')" :value="usage(server.ram_used,server.ram_total)" :caption="capacity(server.ram_used,server.ram_total)"/>
-      <MetricBar :label="t('磁盘','Storage')" :value="usage(server.disk_used,server.disk_total)" :caption="capacity(server.disk_used,server.disk_total)"/>
+      <MetricBar gauge :label="t('磁盘','Storage')" :value="usage(server.disk_used,server.disk_total)" :caption="capacity(server.disk_used,server.disk_total)"/>
     </div>
-    <div class="network-row"><div><small>↓ {{t('下载','IN')}}</small><b>{{bytes(server.net_in_speed,'/s')}}</b><svg class="network-direction" viewBox="0 0 32 36" fill="none" aria-hidden="true"><path d="M8 29V7m-5 6 5-6 5 6M24 7v22m-5-6 5 6 5-6"/></svg></div><div><small>↑ {{t('上传','OUT')}}</small><b>{{bytes(server.net_out_speed,'/s')}}</b><svg class="network-direction" viewBox="0 0 32 36" fill="none" aria-hidden="true"><path d="M8 29V7m-5 6 5-6 5 6M24 7v22m-5-6 5 6 5-6"/></svg></div></div>
+    <div class="network-row">
+      <div><small><ThemeIcon name="download"/>{{t('下载','Download')}}</small><b>{{bytes(server.net_in_speed,'/s')}}</b></div>
+      <div><small><ThemeIcon name="upload"/>{{t('上传','Upload')}}</small><b>{{bytes(server.net_out_speed,'/s')}}</b></div>
+    </div>
     <div v-if="site.sysConfig.show_tf===true" class="traffic-row muted"><span>{{t('月流量','Monthly traffic')}}</span><b>↓ {{bytes(server.net_rx_monthly)}} · ↑ {{bytes(server.net_tx_monthly)}}</b></div>
     <div v-if="site.sysConfig.show_three_net_details===true && options.showCharts && (hasPing || hasLoss)" class="card-charts">
       <div v-if="hasPing" class="card-mini-chart"><h4 class="mini-chart-heading">{{t('延迟','Latency')}}</h4><SparkChart small area :rows="server.ping" :series="lineSeries" unit=" ms"/></div>

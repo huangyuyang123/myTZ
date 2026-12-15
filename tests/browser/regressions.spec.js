@@ -102,7 +102,7 @@ test('long server names fit 320, 360 and 390 pixel phone layouts',async({page})=
     results.push(metrics)
     expect(metrics.scrollWidth).toBeLessThanOrEqual(width)
     expect(metrics.cardRight).toBeLessThanOrEqual(width)
-    if(width===320) await page.screenshot({path:'../../work/chainsaw-fixed-320.png',fullPage:true})
+    if(width===320) await page.screenshot({path:'test-results/chainsaw-fixed-320.png',fullPage:true})
   }
   console.log('PHONE_WIDTHS',JSON.stringify(results))
 })

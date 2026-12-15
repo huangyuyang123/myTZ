@@ -2,7 +2,9 @@
 
 独立 Vue 3 + Vite 主题，支持 hash 路由、响应式卡片、资源和网络历史、GPU、磁盘 IO、深浅色、中英文和多 Worker。生产页面不附带模拟数据。
 
-当前视觉依据用户提供的参考图：暖白与橙红柔光、玛琪玛海报、四张独立统计卡片、CPU/内存弧形仪表，以及并排的延迟/丢包小图。在线环使用实际比例，网络摘要柱图展示各节点当前下载速率。详情页保留资源概览、实时网络和支持悬停、触摸及键盘选点的历史图表，兼容手机与深浅色。深浅色仍由后台 preferred_theme 控制，强调色仍可在 theme_options 调整；页面不增加监控接口、轮询或数据查询。插画沿用已有原创同人图，来源和提示词见 ASSETS.md。
+首页和节点详情页使用同一幅玛琪玛插画，搭配暖白或炭黑底色。首页的四张卡片展示后端统计快照和各节点当前下载速率。节点卡片用弧形仪表显示 CPU、内存和磁盘占用，并排展示延迟和丢包率。详情页的历史图表支持悬停、触摸和键盘选点。后台通过 `preferred_theme` 控制深浅色，通过 `theme_options` 调整强调色。插画来源与提示词见 [ASSETS.md](ASSETS.md)。
+
+可按状态筛选节点，搜索名称、ID、分组、地区或标签。默认保留后端顺序，也可按名称升序或 CPU、内存占用率、下载速率降序排列。数值排序会随实时数据更新，缺失值排在末尾。筛选、搜索和排序均在浏览器内完成，进入详情再返回时保留，刷新后重置。“清除筛选”会恢复所有节点并保留排序方式。
 
 ## 本地使用
 
@@ -90,7 +92,7 @@ npm run check
 npx playwright test
 ```
 
-浏览器测试默认使用本机 Chrome 路径；Linux/macOS 或其他安装目录请调整 `playwright.config.js` 的 `executablePath`，或安装 Playwright Chromium 并移除该设置。大部分测试使用 mock 后端与 Turnstile；新增原生测试使用只绑定本机的 HTTP/CORS/WebSocket 服务和独立测试 JWT。测试不连接真实 Worker/D1，也不消耗数据库额度。
+浏览器测试优先使用环境变量 `CHROME_PATH` 指定的可执行文件，然后查找 Windows 默认安装位置的 Chrome 或 Linux 的 `/usr/bin/chromium`。找不到时使用 Playwright 自带的浏览器，可通过 `npx playwright install chromium` 安装。大部分测试使用 mock 后端与 Turnstile；新增原生测试使用只绑定本机的 HTTP/CORS/WebSocket 服务和独立测试 JWT。测试不连接真实 Worker/D1，也不消耗数据库额度。
 
 测试范围及真实后台未完成项见 `VALIDATION.md`。在真实测试 Worker 完成公开/私有 × Turnstile 开/关四种组合验收之前，请勿提交主题商店或宣称已通过真实部署验收。
 

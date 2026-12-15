@@ -31,6 +31,13 @@ const validSpeed=value=>typeof value==='number'&&Number.isFinite(value)&&value>=
       <circle v-if="rate>0" class="ring-value" cx="45" cy="45" r="32" pathLength="100" :stroke="`url(#${id}-ring)`" :stroke-dasharray="`${rate} 100`" transform="rotate(-90 45 45)"/>
       <text x="45" y="51" text-anchor="middle" class="ring-text">{{rate==null?'—':Math.round(rate)+'%'}}</text>
     </svg>
+    <svg v-else-if="kind==='offline'" viewBox="0 0 92 84" fill="none" class="plug-art">
+      <g transform="rotate(-40 46 42)" stroke="currentColor" stroke-width="5" stroke-linecap="round">
+        <path d="M3 42h16m54 0h16M49 36h9m-9 12h9"/>
+        <path d="M36 26v32h-5a16 16 0 0 1 0-32zm22 0v32h5a16 16 0 0 0 0-32z" fill="currentColor"/>
+        <path d="M36 23v38M58 23v38M47 12v6m0 48v6M31 14l3 4m25 48 3 4"/>
+      </g>
+    </svg>
     <div v-else-if="kind==='network' && speeds.some(s=>validSpeed(s.value))" class="network-distribution">
       <svg viewBox="0 0 90 60" fill="none">
         <path d="M2 56H88" class="distribution-base"/>
