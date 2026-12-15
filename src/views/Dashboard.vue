@@ -5,29 +5,25 @@ const controls = reactive({search:'', filter:'all', sort:'default'})
 </script>
 <script setup>
 import {computed, onMounted, onBeforeUnmount, ref} from 'vue'
-import {sites,pageState,enterDashboard,leavePage} from '../composables/useMonitor.js'
+import {sites,pageState,enterDashboard,leavePage,problem,reportOnly} from '../composables/useMonitor.js'
 import {t} from '../composables/useTheme.js'
-import {bytes,isOnline,percent} from '../utils/metrics.js'
+import {bytes,isOnline,percent,reading,snapshotTotals} from '../utils/metrics.js'
 import ServerCard from '../components/ServerCard.vue'
 import SummaryArt from '../components/SummaryArt.vue'
 import PosterTitle from '../components/PosterTitle.vue'
 import ThemeIcon from '../components/ThemeIcon.vue'
-import makimaBackground from '../../assets/makima-background.png'
+import makimaBackground from '../../assets/manga/rooftop.webp'
+import sleeping from '../../assets/manga/sleep.webp'
+import looking from '../../assets/manga/search.webp'
+import SiteNotice from '../components/SiteNotice.vue'
 
 const searchInput = ref(null)
-const totals = computed(() => sites.value.reduce((sum,site) => {
-  for(const key of Object.keys(sum)) {
-    const value = site.stats[key]
-    if (value != null && value !== false && Number.isFinite(Number(value))) {
-      sum[key] = (sum[key] ?? 0) + Number(value)
-    }
-  }
-  return sum
-}, {total:null,online:null,offline:null,globalSpeedIn:null,globalSpeedOut:null}))
+const ready = computed(()=>sites.value.filter(site=>site.listLoaded))
+const totals = computed(()=>snapshotTotals(ready.value))
 const onlineRate = computed(() => totals.value.online == null ? null : percent(totals.value.online, totals.value.total))
 const download = computed(() => bytes(totals.value.globalSpeedIn,'/s').split(' '))
-const nodes = computed(() => sites.value.flatMap(site => site.servers.map(server => ({site,server}))))
-const downloadSpeeds = computed(() => nodes.value.map(({server}) => ({name:server.name||server.id,value:server.net_in_speed})))
+const nodes = computed(() => ready.value.flatMap(site => site.servers.map(server => ({site,server}))))
+const downloadSpeeds = computed(() => nodes.value.map(({server,site}) => ({name:server.name||server.id,value:isOnline(server,pageState.now) && !reportOnly(site)?reading(server.net_in_speed):null})))
 const hasStats = computed(() => totals.value.total != null)
 const filters = computed(() => ({
   all:t('全部','All'), online:t('在线','Online'), offline:t('离线','Offline')
@@ -36,12 +32,13 @@ const sortLabels = computed(() => ({
   default:t('默认排序','Default'), name:t('名称升序','Name A–Z'),
   cpu:t('CPU 降序','CPU ↓'), memory:t('内存降序','Memory ↓'), download:t('下载降序','Download ↓')
 }))
-function sortValue(server) {
+function sortValue({server,site}) {
   if (controls.sort === 'memory') {
-    return Number.isFinite(server.ram_used) ? percent(server.ram_used,server.ram_total) ?? -1 : -1
+    return percent(server.ram_used,server.ram_total) ?? -1
   }
+  if (controls.sort==='download' && (!isOnline(server,pageState.now) || reportOnly(site))) return -1
   const value = controls.sort === 'cpu' ? server.cpu : server.net_in_speed
-  return Number.isFinite(value) ? value : -1
+  return reading(value) ?? -1
 }
 const visible = computed(() => {
   const query = controls.search.trim().toLowerCase()
@@ -54,7 +51,7 @@ const visible = computed(() => {
     const collator = new Intl.Collator(t('zh','en'),{numeric:true})
     matches.sort(({server:a},{server:b}) => collator.compare(a.name || a.id,b.name || b.id))
   } else if (controls.sort !== 'default') {
-    matches.sort((a,b) => sortValue(b.server)-sortValue(a.server))
+    matches.sort((a,b) => sortValue(b)-sortValue(a))
   }
   return matches
 })
@@ -63,45 +60,48 @@ function clearFilters(){
   controls.filter='all'
   searchInput.value?.focus()
 }
-onMounted(()=>enterDashboard().catch(e=>pageState.error=e.message))
+onMounted(()=>enterDashboard().catch(e=>pageState.error=problem(e)))
 onBeforeUnmount(leavePage)
 </script>
 
 <template>
   <section class="overview-hero">
-    <img class="makima-art" :src="makimaBackground" alt="" width="1536" height="1024" fetchpriority="high" decoding="async">
+    <img class="makima-art" :src="makimaBackground" alt="" data-optional width="1776" height="592" fetchpriority="high" decoding="async">
+    <img class="rooftop-skyline" :src="makimaBackground" alt="" data-optional width="1776" height="592" decoding="async">
     <PosterTitle/>
+    <span class="chapter" aria-hidden="true">CH. 01</span>
   </section>
 
   <section class="summary-grid" :aria-label="t('站点概览','Site overview')">
     <article class="panel summary summary-total">
-      <span class="summary-label"><ThemeIcon name="server"/>{{t('服务器总数','Total servers')}}</span>
-      <strong>{{totals.total ?? '—'}}<small>{{t('台','nodes')}}</small></strong>
-      <div class="summary-foot">{{sites.length}} {{t('个监控站点',sites.length===1?'monitoring site':'monitoring sites')}}</div>
+      <span class="snapshot-label">{{t('统计快照','Snapshot')}}</span>
+      <span class="summary-label">{{t('服务器总数','Total servers')}}</span>
+      <strong :class="{'wide-count':totals.total>=100}">{{totals.total ?? '—'}}<small>{{t('台','nodes')}}</small></strong>
+      <div class="summary-foot">{{ready.length}} / {{sites.length}} {{t('站点已载入','sites loaded')}}</div>
       <SummaryArt kind="servers"/>
     </article>
     <article class="panel summary summary-online">
-      <span class="summary-label"><ThemeIcon name="online"/>{{t('在线节点','Online nodes')}}</span>
-      <strong>{{totals.online ?? '—'}}<small v-if="hasStats">/ {{totals.total}}</small></strong>
-      <div class="summary-foot"><i class="dot"></i>{{t('当前在线','Currently online')}}</div>
+      <span class="summary-label">{{t('在线节点','Online nodes')}}</span>
+      <strong :class="{'wide-count':totals.total>=10 || totals.online>=10}">{{totals.online ?? '—'}}<small v-if="hasStats">/ {{totals.total}}</small></strong>
+      <div class="sr-only" v-if="onlineRate!=null">{{t('在线率','Online ratio')}} {{Math.round(onlineRate)}}%</div>
       <SummaryArt kind="online" :rate="onlineRate"/>
     </article>
     <article class="panel summary summary-offline">
-      <span class="summary-label"><ThemeIcon name="offline"/>{{t('离线节点','Offline nodes')}}</span>
-      <strong>{{totals.offline ?? '—'}}</strong>
-      <div class="summary-foot">{{totals.offline===0 && totals.total ? t('全部在线','All online') : t('暂时不可用','Unavailable')}}</div>
+      <span class="summary-label">{{t('离线节点','Offline nodes')}}</span>
+      <strong :class="{'wide-count':totals.offline>=100}">{{totals.offline ?? '—'}}</strong>
       <SummaryArt kind="offline"/>
     </article>
     <article class="panel summary summary-network">
-      <span class="summary-label"><ThemeIcon name="network"/>{{t('全站网络速率','Network speed')}}</span>
-      <strong class="speed"><span>↓ {{download[0]}}</span><small v-if="download[1]">{{download[1]}}</small></strong>
-      <div class="summary-foot">↑ {{bytes(totals.globalSpeedOut,'/s')}}</div>
+      <span class="summary-label">{{t('全站网络速率','Network speed')}}</span>
+      <strong class="speed" :class="{'long-speed':download[0].length>4}"><span>↓ {{download[0]}}</span><small v-if="download[1]">{{download[1]}}</small></strong>
+      <div class="summary-foot" :class="{'long-speed':bytes(totals.globalSpeedOut).split(' ')[0].length>4}">↑ {{bytes(totals.globalSpeedOut,'/s')}}</div>
       <SummaryArt kind="network" :speeds="downloadSpeeds"/>
     </article>
   </section>
 
   <section class="fleet-toolbar">
     <h2>{{t('服务器','Server fleet')}}<span class="count">{{visible.length}}</span></h2>
+    <span class="division-stamp" aria-hidden="true">{{t('公安对魔特异4课','SPECIAL DIV. 4')}}</span>
     <div class="filters">
       <div class="segmented" role="group" :aria-label="t('节点状态','Node status')">
         <button v-for="(label,key) in filters" :key="key" :class="{selected:controls.filter===key}" :aria-pressed="controls.filter===key" @click="controls.filter=key">{{label}}</button>
@@ -118,18 +118,17 @@ onBeforeUnmount(leavePage)
       </label>
     </div>
   </section>
-  <div v-for="site in sites.filter(s=>s.error && s.error!==pageState.error)" :key="site.index" role="alert" class="error-banner">
-    <ThemeIcon name="alert"/><span>{{site.config?.site_title || site.base}} · {{site.error}}</span>
-  </div>
-  <div v-if="pageState.loading && !visible.length && !pageState.error" role="status" class="empty panel loading">{{t('正在载入服务器…','Loading server fleet…')}}</div>
+  <p v-if="sites.length>1 && ready.length<sites.length" class="partial-note" role="status">{{t('统计仅包含已载入站点','Snapshot includes loaded sites only')}} · {{ready.length}} / {{sites.length}}</p>
+  <SiteNotice v-for="site in sites" :key="site.index" :site="site" dashboard/>
+  <div v-if="pageState.loading && !visible.length && !pageState.error" role="status" class="empty panel loading"><img data-optional class="sticker" :src="sleeping" width="104" height="66" alt="">{{t('正在载入服务器…','Loading server fleet…')}}</div>
   <div v-else-if="!visible.length && nodes.length" class="empty panel" role="status">
-    <ThemeIcon name="search"/>
+    <img data-optional class="sticker" :src="looking" width="106" height="97" alt="">
     <p>{{t('没有匹配的服务器','No matching servers')}}</p>
     <button @click="clearFilters">{{t('清除筛选','Clear filters')}}</button>
   </div>
   <div v-else-if="!nodes.length && !pageState.error && !sites.some(site=>site.error)" class="empty panel">{{t('暂无服务器','No servers yet')}}</div>
   <section v-if="visible.length" class="server-grid">
-    <ServerCard v-for="item in visible" :key="item.site.index+':'+item.server.id" :site="item.site" :server="item.server"/>
+    <ServerCard v-for="(item,i) in visible" :priority="i<3" :key="item.site.index+':'+item.server.id" :site="item.site" :server="item.server"/>
   </section>
-  <p v-if="hasStats" class="snapshot-note muted">{{t('统计来自最近一次快照。','Totals reflect the latest snapshot.')}}</p>
+  <p v-if="hasStats" class="snapshot-note muted">{{t('统计来自最近一次快照。','Totals reflect the latest snapshot.')}} {{ready.length}} / {{sites.length}} {{t('站点已载入','sites loaded')}}</p>
 </template>

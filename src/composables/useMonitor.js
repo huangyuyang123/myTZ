@@ -17,11 +17,20 @@ function redirectToLogin(url) {
   leavePage()
   location.assign(url)
 }
+// Never forward a backend error body, URL or token to the page.
+export function problem(error) {
+  if (error?.kind === 'network') return 'network'
+  if (error?.kind === 'turnstile') return 'verification'
+  if (error?.status === 401 || error?.status === 403) return 'access'
+  if (error?.status === 404) return 'missing'
+  return 'unavailable'
+}
+export const reportOnly = site => site?.paused || ['blocked','exhausted','reconnecting','error','invalid-message','hidden'].includes(site?.status)
 const normalized = s => ({...s, gpu_info:gpu(s.gpu_info)})
 export function bootstrap() {
   if (!bootPromise) bootPromise = (async () => {
     sites.value = getApiBases().map((base, index) => {
-      const site = shallowReactive({base, index, config:null, servers:[], stats:{}, sysConfig:{}, status:'idle', error:'', configPromise:null, listPromise:null, deadline:0, paused:false, details:new Map()})
+      const site = shallowReactive({base, index, config:null, servers:[], stats:{}, sysConfig:{}, status:'idle', listLoaded:false, retrying:false, error:'', configPromise:null, listPromise:null, deadline:0, paused:false, details:new Map()})
       site.http = createHttp(base, {getConfig:()=>site.config, challenge:requestChallenge, redirect:redirectToLogin})
       site.api = createApi(site.http)
       site.configPromise = site.api.config().then(config => {
@@ -32,22 +41,23 @@ export function bootstrap() {
       return site
     })
     const results = await Promise.allSettled(sites.value.map(s => s.configPromise))
-    results.forEach((r,i) => { if (r.status === 'rejected') sites.value[i].error = r.reason.message })
-    if (!sites.value.some(s => s.config)) throw Error(results[0].reason.message)
+    results.forEach((r,i) => { if (r.status === 'rejected') sites.value[i].error = problem(r.reason) })
     document.addEventListener('visibilitychange', visibility)
     return sites.value
   })()
   return bootPromise
 }
 async function list(site, restore = false) {
-  if (!site.listPromise || restore) {
+  if (!site.listPromise || restore && !site.retrying) {
     const pending = site.api.servers().then(data => {
       if (!Array.isArray(data.servers)) throw Error('Invalid server list')
+      if (site.listPromise !== pending) return data
       site.servers = data.servers.map(normalized); site.stats = data.stats || {}; site.sysConfig = data.sysConfig || {}
+      site.listLoaded = true
       return data
     })
     site.listPromise = pending
-    pending.catch(() => { if (site.listPromise === pending) site.listPromise = null })
+    pending.catch(() => { if (site.listPromise === pending) { site.listPromise = null; site.listLoaded = false } })
   }
   return site.listPromise
 }
@@ -79,12 +89,13 @@ export async function enterDetail(siteIndex, id, target) {
   await bootstrap()
   if (active !== p) return
   const site = sites.value[siteIndex]
-  if (!site?.config) { pageState.error = 'Backend configuration unavailable'; pageState.loading = false; return }
+  if (!site?.config) { pageState.error = site?.error || 'unavailable'; pageState.loading = false; return }
   p.site = site
   await load(p, false)
 }
 async function load(p, restore) {
-  if (p.loading || document.hidden || active !== p) { pageState.loading = false; return }
+  if (p.loading || active !== p) return
+  if (document.hidden) { pageState.loading = false; return }
   p.loading = true
   const generation = p.generation
   const valid = () => active === p && generation === p.generation && !document.hidden
@@ -93,7 +104,7 @@ async function load(p, restore) {
     if (p.kind === 'dashboard') {
       await Promise.all(sites.value.filter(s => s.config && (!restore || !s.paused)).map(async site => {
         try { await list(site, restore); if (valid()) { site.error = ''; connect(p, site, 'all', site.servers.map(s=>String(s.id))) } }
-        catch (e) { site.error = e.message }
+        catch (e) { if (valid()) site.error = problem(e) }
       }))
     } else {
       const site = p.site
@@ -112,15 +123,37 @@ async function load(p, restore) {
       let data = await cached.promise
       // Visibility restoration refreshes current metrics once, never automatically re-queries history.
       if (restore) { data.server = normalized(await site.api.server(key)); cached.promise = Promise.resolve(data) }
-      if (valid()) { Object.assign(p.detail, data); connect(p, site, p.id, [p.id]) }
+      if (valid()) { pageState.error = ''; Object.assign(p.detail, data); connect(p, site, p.id, [p.id]) }
     }
-    if (valid()) { pageState.paused = sites.value.some(s => s.paused); pageState.now = Date.now(); scheduleExpiry(p) }
-  } catch (e) { if (active === p) pageState.error = e.message }
+    if (valid()) { pageState.paused = p.site ? p.site.paused : sites.value.some(s => s.paused); pageState.now = Date.now(); scheduleExpiry(p) }
+  } catch (e) { if (active === p) pageState.error = problem(e) }
   finally {
     p.loading = false
     if (active === p) pageState.loading = false
     // A hide/show during the initial request must not lose the visible-page reconnection.
     if (active === p && p.generation !== generation && !document.hidden) await load(p, true)
+  }
+}
+// Only a user action retries a failed site. Other subscriptions stay open.
+export async function retrySite(site) {
+  const p = active
+  if (p?.kind !== 'dashboard' || p.loading || site.retrying || document.hidden || !site.error) return
+  const generation = p.generation
+  const valid = () => active === p && generation === p.generation && !document.hidden
+  site.retrying = true
+  try {
+    if (!site.config) site.config = await site.api.config()
+    if (!valid()) return
+    await list(site)
+    if (!valid()) return
+    site.error = ''
+    connect(p, site, 'all', site.servers.map(server=>String(server.id)))
+    pageState.now = Date.now()
+    scheduleExpiry(p)
+  } catch (error) {
+    if (valid()) site.error = problem(error)
+  } finally {
+    site.retrying = false
   }
 }
 function connect(p, site, scope, ids) {
@@ -132,15 +165,15 @@ function connect(p, site, scope, ids) {
   const socket = createSocket({base:site.base, scope, ids, jwt:readJwt, requireAuth:site.config.is_public !== true, deadline:site.deadline,
     onStatus: status => {
       if (!valid()) return
-      site.status = status
-      const lang = site.config.default_language
-      const zh = (!lang || lang === 'auto' ? navigator.language : lang).startsWith('zh')
-      if (status === 'blocked') site.error = zh ? '浏览器阻止了实时连接，请检查后台 CSP API 域名白名单。' : 'The browser blocked the live connection. Check the backend CSP API allowlist.'
-      if (status === 'exhausted') site.error = zh ? '实时连接重试已停止，请通过管理入口重新登录，或刷新页面重试。' : 'Live connection retries stopped. Sign in through the admin link or refresh to retry.'
+      if (status !== 'connecting' || site.status !== 'reconnecting') site.status = status
     },
     onUnauthorized: jwt => { if (valid()) site.http.unauthorized(jwt) },
     onTimeout: () => { if (active === p) { site.paused = true; pageState.paused = true } },
-    onBatch: msg => { if (valid()) enqueue(p, site, msg, new Set(ids)) }
+    onBatch: msg => {
+      if (!valid()) return
+      site.status = 'live'
+      enqueue(p, site, msg, new Set(ids))
+    }
   })
   p.sockets.push(socket)
 }
@@ -185,7 +218,7 @@ function flush(p) {
   }
   for (const record of p.pending.values()) {
     {
-      p.detail.server = mergeMetrics(p.detail.server, record.patch)
+      p.detail.server = mergeMetrics(p.detail.server, {...record.patch, last_updated:Math.max(timestamp(p.detail.server.last_updated), timestamp(record.patch.last_updated))})
       const row = {...p.detail.server, timestamp:record.ts}
       p.detail.history = compactHistory([...p.detail.history, row], p.detail.hours)
       p.site.details.set(p.id, {promise:Promise.resolve({server:p.detail.server, history:p.detail.history, hours:p.detail.hours})})
@@ -197,7 +230,7 @@ function flush(p) {
 function scheduleExpiry(p) {
   clearTimeout(p.expiryTimer)
   if (active !== p || document.hidden) return
-  const servers = p.kind === 'dashboard' ? sites.value.flatMap(s=>s.servers) : [p.detail.server]
+  const servers = p.kind === 'dashboard' ? sites.value.filter(s=>s.listLoaded).flatMap(s=>s.servers) : [p.detail.server]
   const deadlines = servers.map(s=>timestamp(s.last_updated)+300000).filter(ts=>ts>pageState.now)
   if (!deadlines.length) return
   p.expiryTimer = setTimeout(()=>{
@@ -217,13 +250,14 @@ export async function changeRange(hours) {
     if (active !== p || ticket !== historyRevision) return
     p.detail.hours = hours; p.detail.history = compactHistory(rows.map(normalized), hours); pageState.error = ''
     p.site.details.set(p.id, {promise:Promise.resolve({server:p.detail.server, history:p.detail.history, hours})})
-  } catch(e) { if (active === p) pageState.error = e.message }
+  } catch(e) { if (active === p) pageState.error = problem(e) }
   finally { if (active === p && ticket === historyRevision) p.detail.historyLoading = false }
 }
 async function visibility() {
   const p = active; if (!p) return
   if (document.hidden) { stopConnections(); for (const site of sites.value) if (!site.paused) site.status = 'hidden' }
   else {
+    if (p.kind === 'detail' && !p.site) return
     if (p.kind === 'detail' && p.site.paused || p.kind === 'dashboard' && sites.value.every(s=>s.paused)) { pageState.paused = true; return }
     await load(p, true)
   }
@@ -231,7 +265,7 @@ async function visibility() {
 export async function continueLive() {
   if (!active || document.hidden) return
   const p = active; stopConnections()
-  for (const site of sites.value) if (site.paused) { site.paused = false; site.deadline = 0 }
+  for (const site of p.site ? [p.site] : sites.value) if (site.paused) { site.paused = false; site.deadline = 0 }
   pageState.paused = false
   await load(p, true)
 }

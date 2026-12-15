@@ -3,13 +3,24 @@ import App from './App.vue'
 import router from './router/index.js'
 import './chainsaw.css'
 const app = createApp(App)
-app.config.errorHandler = error => {
-  const node = document.createElement('div'); node.className = 'fatal-error'; node.setAttribute('role','alert'); node.textContent = error.message; document.body.append(node)
+function showFailure() {
+  if (document.querySelector('.fatal-error')) return
+  const node = document.createElement('div')
+  node.className = 'fatal-error'
+  node.setAttribute('role','alert')
+  node.textContent = document.documentElement.lang.startsWith('zh')
+    ? '页面加载失败，请检查网络后刷新。' : 'Page could not load. Check your connection and refresh.'
+  document.body.append(node)
 }
+app.config.errorHandler = showFailure
 window.addEventListener('error', event => {
-  if (event.target?.dataset?.cfsmRetryable === 'turnstile') return
-  if (event.target !== window) {
-    const node = document.createElement('div'); node.className='fatal-error'; node.textContent=`Resource failed: ${event.target.src || event.target.href || event.message}`; document.body.append(node)
+  const target = event.target
+  if (target === window || target?.dataset?.cfsmRetryable === 'turnstile') return
+  if (target instanceof HTMLImageElement && target.hasAttribute('data-optional')) {
+    target.hidden = true
+    return
   }
+  // Browser errors and resource URLs may contain credentials.
+  showFailure()
 }, true)
 app.use(router).mount('#app')

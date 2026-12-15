@@ -1,7 +1,7 @@
 <script setup>
 import {ref, watch, nextTick, onBeforeUnmount} from 'vue'
 import {challengeState, finishChallenge} from '../composables/challenge.js'
-import ThemeIcon from './ThemeIcon.vue'
+import looking from '../../assets/manga/search.webp'
 import {t} from '../composables/useTheme.js'
 const dialog = ref(null), host = ref(null), error = ref(''), loading = ref(false)
 let scriptPromise, widget, version = 0
@@ -52,7 +52,7 @@ onBeforeUnmount(()=>{version++; if (widget != null) window.turnstile?.remove(wid
 <template>
   <div v-if="challengeState" class="modal-backdrop">
     <section ref="dialog" tabindex="-1" role="dialog" aria-modal="true" :aria-label="t('访问验证','Access verification')" class="gate panel">
-      <ThemeIcon name="shield"/>
+      <img data-optional class="sticker" :src="looking" width="68" height="62" alt="">
       <p class="eyebrow">CLOUDFLARE TURNSTILE</p>
       <h2>{{t('验证后继续','Verify to continue')}}</h2>
       <p class="muted">{{challengeState.base}}</p>

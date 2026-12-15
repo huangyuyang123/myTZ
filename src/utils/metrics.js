@@ -25,13 +25,39 @@ export function probe(value, unit, timeout = 'Timeout') {
   if (value === null) return timeout
   return typeof value === 'number' && Number.isFinite(value) ? `${value.toFixed(1)}${unit}` : null
 }
-export function bytes(value, suffix = '') {
-  if (value === undefined || value === null || !Number.isFinite(Number(value))) return '—'
-  const n = Math.max(0, Number(value)); const i = n ? Math.min(4, Math.floor(Math.log(n) / Math.log(1024))) : 0
-  return `${(n / 1024 ** i).toFixed(i ? 1 : 0)} ${['B','KB','MB','GB','TB'][i]}${suffix}`
+// Numeric strings are accepted from older Workers. false, blanks and absence are
+// unknown measurements, and must never silently turn into a measured zero.
+export function reading(value) {
+  if (typeof value !== 'number' && !(typeof value === 'string' && value.trim())) return null
+  const n = Number(value)
+  return Number.isFinite(n) && n >= 0 ? n : null
 }
-export const percent = (used, total) => Number(total) > 0 ? Math.min(100, Math.max(0, Number(used || 0) / Number(total) * 100)) : null
+export function bytes(value, suffix = '') {
+  const n = reading(value)
+  if (n === null) return '—'
+  const i = Math.max(0, Math.min(4, Math.floor(Math.log(n) / Math.log(1024))))
+  const amount = n > 0 && n < 1 ? Number(n.toPrecision(2)) : (n / 1024 ** i).toFixed(i ? 1 : 0)
+  return amount + ' ' + ['B','KB','MB','GB','TB'][i] + suffix
+}
+export function percent(used, total) {
+  const n = reading(used), d = reading(total)
+  return n === null || !d ? null : Math.min(100, n / d * 100)
+}
+function megabytes(value) {
+  const n = reading(value)
+  return n === null ? '—' : bytes(n * 1048576)
+}
+export const capacity = (used,total) => megabytes(used) + ' / ' + megabytes(total)
+
+export function snapshotTotals(sites) {
+  const result = {}
+  for (const key of ['total','online','offline','globalSpeedIn','globalSpeedOut']) {
+    const values = sites.map(site => reading(site.stats[key]))
+    result[key] = values.length && !values.includes(null) ? values.reduce((a,b)=>a+b,0) : null
+  }
+  return result
+}
 export const price = s => ['0','-1'].includes(String(s.price)) ? 'free' : String(s.price ?? '').trim() ? `${s.currency || ''}${s.price} / ${s.billing_cycle || ''}` : ''
 export function probeLines(config) {
-  return ['ct','cu','cm','bd', ...Array.from({length:4},(_,i)=>`node_${i+1}`)].map((key,i) => ({ key, label: i < 4 ? config[`custom_${key}_name`] || ['CT','CU','CM','BGP'][i] : config[`${key}_name`] || `Node ${i-3}`, color: ['#22c7aa','#8d9cff','#f5ba64','#eb80bc','#7dd3fc','#c4b5fd','#bef264','#fb923c'][i] }))
+  return ['ct','cu','cm','bd', ...Array.from({length:4},(_,i)=>`node_${i+1}`)].map((key,i) => ({ key, label: i < 4 ? config[`custom_${key}_name`] || ['CT','CU','CM','BGP'][i] : config[`${key}_name`] || `Node ${i-3}`, index:i, probe:true }))
 }
