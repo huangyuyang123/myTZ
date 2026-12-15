@@ -13,9 +13,16 @@
         <path d="M16 22L181 6L75 20ZM623 10L740 2L688 11ZM0 165L355 157L201 166ZM542 168L726 150L646 163ZM3 100L27 101L0 109Z"/>
       </g>
     </svg>
-    <svg class="lettering" viewBox="0 0 622 94" fill="#fff" fill-rule="evenodd" aria-hidden="true">
+    <div class="lettering" aria-hidden="true">
+      <svg viewBox="-6 -5 444 104" preserveAspectRatio="none">
+        <defs>
+          <filter id="dry-ink" x="-10%" y="-20%" width="120%" height="140%">
+            <feTurbulence baseFrequency=".22 .036" numOctaves="3" type="fractalNoise" result="noise"/>
+            <feDisplacementMap in="SourceGraphic" in2="noise" xChannelSelector="R" yChannelSelector="G" scale="12"/>
+          </filter>
+        </defs>
       <!-- Slanted, cut-corner lettering drawn on an 88-unit cap height. -->
-      <g transform="translate(15 3) skewX(-9)">
+      <g filter="url(#dry-ink)">
         <path d="M9 0H43L51 8V32H31V17H21V71H31V55H51V80L43 88H9L0 79V9Z"/>
         <path transform="translate(55)" d="M0 0H20V34H31V0H51V88H31V52H20V88H0Z"/>
         <path transform="translate(109)" d="M10 0H44L54 88H33L32 73H21L20 88H0ZM26 14L22 56H31L28 14Z"/>
@@ -24,13 +31,16 @@
         <path transform="translate(246)" d="M8 0H43L51 8V28H31V17H20V30L51 50V80L43 88H8L0 80V59H20V71H31V58L0 38V8Z"/>
         <path transform="translate(300)" d="M10 0H44L54 88H33L32 73H21L20 88H0ZM26 14L22 56H31L28 14Z"/>
         <path transform="translate(353)" d="M0 0H20L23 59L30 0H46L53 59L56 0H76L67 88H44L38 44L32 88H9Z"/>
-        <g fill="#fff">
+      </g>
+      </svg>
+      <svg viewBox="439 -5 178 104" preserveAspectRatio="none">
+        <g filter="url(#dry-ink)">
           <path transform="translate(443)" d="M0 0H26L34 39L42 0H68V88H49L50 38L39 88H29L18 38L19 88H0Z"/>
           <path transform="translate(514) scale(.8 1)" d="M10 0H44L54 88H33L32 73H21L20 88H0ZM26 14L22 56H31L28 14Z"/>
           <path transform="translate(560) scale(.86 1)" d="M0 0H20L34 45L32 0H51V88H31L17 44L19 88H0Z"/>
         </g>
-      </g>
-    </svg>
-    <div class="poster-caption" lang="ja" aria-hidden="true">チェンソーマン</div>
+      </svg>
+    </div>
+    <div class="poster-caption" lang="ja" aria-hidden="true">開けるな。</div>
   </div>
 </template>

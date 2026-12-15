@@ -10,11 +10,11 @@ const peak=computed(()=>bars.value.at(-1)?.value || 1)
 </script>
 <template>
   <div class="summary-art" :class="'summary-art-'+kind" aria-hidden="true">
-    <img v-if="kind==='servers' || kind==='offline'" :src="kind==='servers'?stack:plug" data-optional class="sticker" alt="" decoding="async" width="260" :height="kind==='servers'?238:149">
+    <img v-if="kind==='servers' || kind==='offline'" :src="kind==='servers'?stack:plug" data-optional class="sticker" alt="" decoding="async" :width="kind==='servers'?244:230" :height="kind==='servers'?193:231">
     <svg v-else-if="kind==='online'" viewBox="-52 -52 104 104" class="saw-ring">
-      <g fill="var(--panel)" stroke="currentColor" stroke-width="1.3">
-        <path v-for="n in 32" :key="n" :transform="'rotate('+n*11.25+')'" d="M-5-43L-9-51Q-2-50 5-43"/>
-        <circle r="44"/>
+      <g fill="currentColor" stroke="currentColor" stroke-width="1.2">
+        <path v-for="n in 32" :key="n" :transform="'rotate('+n*11.25+')'" d="M-6-42L-11-51Q-2-50 6-42Z"/>
+        <circle r="44" fill="var(--panel)"/>
       </g>
       <circle r="37" fill="none" stroke="var(--track)" stroke-width="12"/>
       <circle v-if="rate>0" r="37" fill="none" stroke="currentColor" stroke-width="12" pathLength="100" :stroke-dasharray="rate+' 100'" transform="rotate(-90)"/>

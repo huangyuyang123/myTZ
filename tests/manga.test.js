@@ -53,12 +53,22 @@ test('eight probes have unique dash and symbol combinations in a fixed order',()
 })
 
 test('all manga illustrations fit the total and per-file image budgets',()=>{
-  let sum=0
   const dir='assets/manga/'
-  for (const name of readdirSync(dir)) {
-    assert.match(name,/\.webp$/)
-    const size=statSync(dir+name).size
-    assert(size <= (name==='rooftop.webp'?350000:80000),name+' exceeds its budget')
+  const groups=[
+    [220000,['rooftop']],
+    [270000,['denji','power','aki','makima','reze','himeno']],
+    [80000,['servers','plug','lost','sleep','search','run']]
+  ]
+  assert.deepEqual(readdirSync(dir).sort(),groups.flatMap(([,names])=>names.map(name=>name+'.webp')).sort())
+  let sum=0
+  for (const [budget,names] of groups){
+    let size=0
+    for (const name of names){
+      const bytes=statSync(dir+name+'.webp').size
+      assert(bytes>0 && (name==='rooftop'||bytes<=80000),name+' missing or too large')
+      size+=bytes
+    }
+    assert(size<=budget,names.join(', ')+' exceed their combined budget')
     sum+=size
   }
   assert(sum<=600000)

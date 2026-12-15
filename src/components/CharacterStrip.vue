@@ -8,9 +8,9 @@ const character = computed(()=>characterFor(props.base, props.id))
 </script>
 
 <template>
-  <div class="character-strip" :class="{'detail-portrait':detail}" aria-hidden="true">
+  <div class="character-strip" :data-character="character" :class="{'detail-portrait':detail}" aria-hidden="true">
     <img :key="character" data-optional :src="portraits['../../assets/manga/'+character+'.webp']" alt=""
-      width="640" height="208" :loading="priority || detail ? 'eager' : 'lazy'" decoding="async">
+      width="640" height="279" :loading="priority || detail ? 'eager' : 'lazy'" decoding="async">
     <span>{{character.toUpperCase()}}</span>
   </div>
 </template>

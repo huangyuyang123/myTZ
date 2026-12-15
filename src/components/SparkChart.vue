@@ -54,7 +54,7 @@ function lastValue(series) {
   if (value===null && series.probe) return t('超时','Timeout')
   return Number.isFinite(value) ? tickLabel(value)+' '+displayScale.value.unit : '—'
 }
-const timeLabel=value=>new Date(value).toLocaleString(t('zh-CN','en-GB'),{...(maxTs.value-minTs.value>=86400000?{month:'2-digit',day:'2-digit'}:{}),hour:'2-digit',minute:'2-digit',hour12:false})
+const timeLabel=value=>new Date(value).toLocaleString(t('zh-CN','en-GB'),{...(maxTs.value-minTs.value>=86400000?{month:'2-digit',day:'2-digit'}:{}),hour:'2-digit',minute:'2-digit',...(maxTs.value-minTs.value<60000?{second:'2-digit'}:{}),hour12:false})
 
 const minTs = computed(()=>Number(props.rows[0]?.timestamp ?? props.rows[0]?.ts) || 0)
 const maxTs = computed(()=>Number(props.rows.at(-1)?.timestamp ?? props.rows.at(-1)?.ts) || 0)
@@ -93,6 +93,23 @@ const rowTime=row=>{
   return Number.isFinite(n) && Number.isFinite(new Date(n).getTime())?n:null
 }
 const samples=computed(()=>props.rows.map((row,index)=>({row,time:rowTime(row),x:x(row,index)})))
+// Place labels on real samples. Skip gaps and leave room for the endpoint labels.
+const timeTicks=computed(()=>{
+  const points=samples.value.filter(p=>p.time!==null)
+  if(!points.length)return []
+  const first=points[0],last=points.at(-1)
+  if(first.time===last.time)return [first]
+  const longRange=last.time-first.time>=86400000
+  const intervals=plotWidth.value>=(longRange?600:400)?4:plotWidth.value>=(longRange?340:190)?2:1
+  const ticks=[first]
+  for(let i=1;i<intervals;i++){
+    const target=4+392*i/intervals
+    const nearest=points.reduce((a,b)=>Math.abs(a.x-target)<=Math.abs(b.x-target)?a:b)
+    if(Math.abs(nearest.x-target)<=18 && timeLabel(nearest.time)!==timeLabel(ticks.at(-1).time)
+       && timeLabel(nearest.time)!==timeLabel(last.time))ticks.push(nearest)
+  }
+  return [...ticks,last]
+})
 const selected=computed(()=>selectedTime.value===null?null:samples.value.find(p=>p.time===selectedTime.value))
 const tooltipTime=computed(()=>selected.value?new Date(selected.value.time).toLocaleString(t('zh-CN','en-GB'),{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}):'')
 // Keep the selected point visible when there is space on either side.
@@ -212,7 +229,10 @@ onBeforeUnmount(()=>{resizeObserver?.disconnect();document.removeEventListener('
       </div>
     </div>
     <div v-else class="detail-chart-empty muted">{{t('暂无历史样本','No history samples')}}</div>
-    <div v-if="detailed && hasSamples" class="chart-time muted"><span>{{timeLabel(minTs)}}</span><span>{{timeLabel(maxTs)}}</span></div>
+    <div v-if="detailed && hasSamples" class="chart-time muted">
+      <time v-for="point in timeTicks" :key="point.time" :datetime="new Date(point.time).toISOString()"
+        :style="{left:point.x/4+'%'}">{{timeLabel(point.time)}}</time>
+    </div>
     <div v-if="hasSamples" class="chart-legend">
       <button v-for="s in available" :key="s.key" type="button" :aria-pressed="!hidden.includes(s.key)"
         :aria-disabled="visibleSeries.length===1 && !hidden.includes(s.key)" @click="toggle(s.key)">

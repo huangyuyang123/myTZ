@@ -2,7 +2,7 @@
 import {computed} from 'vue'
 import CharacterStrip from './CharacterStrip.vue'
 import LastReport from './LastReport.vue'
-import sleep from '../../assets/manga/sleep.webp'
+import PullCord from './PullCord.vue'
 import ThemeIcon from './ThemeIcon.vue'
 import MetricBar from './MetricBar.vue'
 import SparkChart from './SparkChart.vue'
@@ -20,7 +20,7 @@ const hasPing=computed(()=>hasSamples(props.server.ping)),hasLoss=computed(()=>h
 const osFile=computed(()=>{const os=String(props.server.os||'').toLowerCase(); const known=['ubuntu','debian','alpine','windows','centos','fedora','arch','macos','openwrt','rocky','redhat','oracle','gentoo','mint','nix','alma'].find(s=>os.includes(s));return known==='alpine'?'os-alpine.webp':`os-${known || 'unknown'}.svg`})
 </script>
 <template>
-  <article class="server-card panel" :class="{offline:!online}">
+  <article class="server-card panel ink-corners" :class="{offline:!online}">
     <div class="card-heading">
       <div class="server-identity">
         <span v-if="server.region && /^[a-z]{2}$/i.test(server.region)" class="region">{{server.region.toUpperCase()}}</span>
@@ -46,7 +46,7 @@ const osFile=computed(()=>{const os=String(props.server.os||'').toLowerCase(); c
     </div>
     <div v-if="site.sysConfig.show_tf===true" class="traffic-row muted"><span>{{t('月流量','Monthly')}}</span><b>↓ {{bytes(server.net_rx_monthly)}} · ↑ {{bytes(server.net_tx_monthly)}}</b></div>
     <div v-if="!online && chartsEnabled" class="offline-note">
-      <img data-optional class="sticker" :src="sleep" width="112" height="71" alt="" loading="lazy">
+      <PullCord broken/>
       <strong>{{t('等待节点上报','Waiting for a report')}}</strong>
     </div>
     <div v-else-if="chartsEnabled && (hasPing || hasLoss)" class="card-charts">

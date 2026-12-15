@@ -10,7 +10,7 @@ import CharacterStrip from '../components/CharacterStrip.vue'
 import LastReport from '../components/LastReport.vue'
 import SiteNotice from '../components/SiteNotice.vue'
 import LineKey from '../components/LineKey.vue'
-import sleeping from '../../assets/manga/sleep.webp'
+import backdrop from '../../assets/manga/rooftop.webp'
 import lost from '../../assets/manga/lost.webp'
 import MetricBar from '../components/MetricBar.vue'
 const route=useRoute(),siteIndex=Number(route.query.site||0)
@@ -42,6 +42,7 @@ onMounted(()=>enterDetail(siteIndex,route.params.id,detail).catch(e=>pageState.e
     <RouterLink to="/" class="back-link">← {{t('全部服务器','All servers')}}</RouterLink>
     <SiteNotice v-if="site && s.id!=null" :site="site"/>
     <header class="detail-hero">
+      <img data-optional class="door-road" :src="backdrop" width="1620" height="540" decoding="async" alt="">
       <CharacterStrip v-if="site" :id="route.params.id" :base="site.base" detail/>
       <div class="detail-heading">
         <span class="chapter" aria-hidden="true">CH. 02</span>
@@ -55,7 +56,7 @@ onMounted(()=>enterDetail(siteIndex,route.params.id,detail).catch(e=>pageState.e
         <LastReport v-if="s.id!=null && !live" :value="s.last_updated"/>
       </div>
     </header>
-    <div v-if="pageState.loading && s.id==null" class="empty panel loading" role="status"><img data-optional class="sticker" :src="sleeping" width="104" height="66" alt="">{{t('正在载入节点…','Loading node…')}}</div>
+    <div v-if="pageState.loading && s.id==null" class="empty panel loading" role="status"><img data-optional class="sticker" :src="lost" width="158" height="144" alt="">{{t('正在载入节点…','Loading node…')}}</div>
     <template v-else-if="s.id!=null">
       <section class="detail-stats panel" :aria-label="t('资源概览','Resource overview')">
         <MetricBar label="CPU" :value="reading(s.cpu)"/>

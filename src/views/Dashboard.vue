@@ -13,7 +13,7 @@ import SummaryArt from '../components/SummaryArt.vue'
 import PosterTitle from '../components/PosterTitle.vue'
 import ThemeIcon from '../components/ThemeIcon.vue'
 import makimaBackground from '../../assets/manga/rooftop.webp'
-import sleeping from '../../assets/manga/sleep.webp'
+import waiting from '../../assets/manga/lost.webp'
 import looking from '../../assets/manga/search.webp'
 import SiteNotice from '../components/SiteNotice.vue'
 
@@ -40,12 +40,13 @@ function sortValue({server,site}) {
   const value = controls.sort === 'cpu' ? server.cpu : server.net_in_speed
   return reading(value) ?? -1
 }
+const query = computed(()=>controls.search.trim().toLowerCase())
+const filtered = computed(()=>controls.filter !== 'all' || Boolean(query.value))
 const visible = computed(() => {
-  const query = controls.search.trim().toLowerCase()
   const matches = nodes.value.filter(({server}) => {
     if (controls.filter !== 'all' && isOnline(server,pageState.now) !== (controls.filter === 'online')) return false
-    return !query || [server.name,server.id,server.server_group,server.tags,server.region]
-      .some(field => String(field ?? '').toLowerCase().includes(query))
+    return !query.value || [server.name,server.id,server.server_group,server.tags,server.region]
+      .some(field => String(field ?? '').toLowerCase().includes(query.value))
   })
   if (controls.sort === 'name') {
     const collator = new Intl.Collator(t('zh','en'),{numeric:true})
@@ -66,33 +67,33 @@ onBeforeUnmount(leavePage)
 
 <template>
   <section class="overview-hero">
-    <img class="makima-art" :src="makimaBackground" alt="" data-optional width="1776" height="592" fetchpriority="high" decoding="async">
-    <img class="rooftop-skyline" :src="makimaBackground" alt="" data-optional width="1776" height="592" decoding="async">
+    <img class="makima-art" :src="makimaBackground" alt="" data-optional width="1620" height="540" fetchpriority="high" decoding="async">
+    <img class="rooftop-skyline" :src="makimaBackground" alt="" data-optional width="1620" height="540" decoding="async">
     <PosterTitle/>
     <span class="chapter" aria-hidden="true">CH. 01</span>
   </section>
 
   <section class="summary-grid" :aria-label="t('站点概览','Site overview')">
-    <article class="panel summary summary-total">
+    <article class="panel summary ink-corners summary-total">
       <span class="snapshot-label">{{t('统计快照','Snapshot')}}</span>
       <span class="summary-label">{{t('服务器总数','Total servers')}}</span>
       <strong :class="{'wide-count':totals.total>=100}">{{totals.total ?? '—'}}<small>{{t('台','nodes')}}</small></strong>
       <div class="summary-foot">{{ready.length}} / {{sites.length}} {{t('站点已载入','sites loaded')}}</div>
       <SummaryArt kind="servers"/>
     </article>
-    <article class="panel summary summary-online">
+    <article class="panel summary ink-corners summary-online">
       <span class="summary-label">{{t('在线节点','Online nodes')}}</span>
       <strong :class="{'wide-count':totals.total>=10 || totals.online>=10}">{{totals.online ?? '—'}}<small v-if="hasStats">/ {{totals.total}}</small></strong>
       <div class="sr-only" v-if="onlineRate!=null">{{t('在线率','Online ratio')}} {{Math.round(onlineRate)}}%</div>
       <SummaryArt kind="online" :rate="onlineRate"/>
     </article>
-    <article class="panel summary summary-offline">
+    <article class="panel summary ink-corners summary-offline">
       <span class="summary-label">{{t('离线节点','Offline nodes')}}</span>
       <strong :class="{'wide-count':totals.offline>=100}">{{totals.offline ?? '—'}}</strong>
       <SummaryArt kind="offline"/>
     </article>
-    <article class="panel summary summary-network">
-      <span class="summary-label">{{t('全站网络速率','Network speed')}}</span>
+    <article class="panel summary ink-corners summary-network">
+      <span class="summary-label">{{t('全站网速','Network speed')}}</span>
       <strong class="speed" :class="{'long-speed':download[0].length>4}"><span>↓ {{download[0]}}</span><small v-if="download[1]">{{download[1]}}</small></strong>
       <div class="summary-foot" :class="{'long-speed':bytes(totals.globalSpeedOut).split(' ')[0].length>4}">↑ {{bytes(totals.globalSpeedOut,'/s')}}</div>
       <SummaryArt kind="network" :speeds="downloadSpeeds"/>
@@ -100,7 +101,7 @@ onBeforeUnmount(leavePage)
   </section>
 
   <section class="fleet-toolbar">
-    <h2>{{t('服务器','Server fleet')}}<span class="count">{{visible.length}}</span></h2>
+    <h2>{{t('服务器','Server fleet')}}<span class="count" aria-live="polite" aria-atomic="true">{{visible.length}}<template v-if="filtered"> / {{nodes.length}}</template></span></h2>
     <span class="division-stamp" aria-hidden="true">{{t('公安对魔特异4课','SPECIAL DIV. 4')}}</span>
     <div class="filters">
       <div class="segmented" role="group" :aria-label="t('节点状态','Node status')">
@@ -120,9 +121,9 @@ onBeforeUnmount(leavePage)
   </section>
   <p v-if="sites.length>1 && ready.length<sites.length" class="partial-note" role="status">{{t('统计仅包含已载入站点','Snapshot includes loaded sites only')}} · {{ready.length}} / {{sites.length}}</p>
   <SiteNotice v-for="site in sites" :key="site.index" :site="site" dashboard/>
-  <div v-if="pageState.loading && !visible.length && !pageState.error" role="status" class="empty panel loading"><img data-optional class="sticker" :src="sleeping" width="104" height="66" alt="">{{t('正在载入服务器…','Loading server fleet…')}}</div>
+  <div v-if="pageState.loading && !visible.length && !pageState.error" role="status" class="empty panel loading"><img data-optional class="sticker" :src="waiting" width="158" height="144" alt="">{{t('正在载入服务器…','Loading server fleet…')}}</div>
   <div v-else-if="!visible.length && nodes.length" class="empty panel" role="status">
-    <img data-optional class="sticker" :src="looking" width="106" height="97" alt="">
+    <img data-optional class="sticker" :src="looking" width="184" height="169" alt="">
     <p>{{t('没有匹配的服务器','No matching servers')}}</p>
     <button @click="clearFilters">{{t('清除筛选','Clear filters')}}</button>
   </div>

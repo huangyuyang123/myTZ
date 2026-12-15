@@ -270,3 +270,120 @@ test('reconnecting and paused subscriptions keep their last report without polli
   await expect.poll(()=>state.sockets.length).toBe(3)
   expect(state.calls).toHaveLength(3)
 })
+
+test('filtered counts reflect loaded nodes, preserve the snapshot and reset locally',async({page},info)=>{
+  const state=await fixture(page)
+  await page.setViewportSize({width:390,height:844})
+  await page.goto('/#/')
+  const count=page.locator('.fleet-toolbar .count')
+  const search=page.getByRole('searchbox')
+  await expect(count).toHaveText('6')
+  await search.fill('   ')
+  await expect(count).toHaveText('6')
+  await page.getByRole('button',{name:'离线',exact:true}).click()
+  await expect(count).toHaveText('1 / 6')
+  await expect(page.locator('.server-card')).toHaveCount(1)
+  await expect(page.locator('.offline .cord-broken')).toBeVisible()
+  await expect(page.locator('.summary-total strong')).toHaveText('6台')
+  await page.locator('.offline-note img').evaluate(img=>img.decode())
+  await page.mouse.move(0,0)
+  await page.screenshot({path:info.outputPath('mytz-light-offline.png'),fullPage:true})
+  await search.fill(' Tokyo ')
+  await expect(count).toHaveText('0 / 6')
+  await expect(page.locator('.server-card')).toHaveCount(0)
+  await page.getByRole('button',{name:'清除筛选'}).click()
+  await expect(search).toBeFocused()
+  await expect(count).toHaveText('6')
+  await expect(page.locator('.server-card')).toHaveCount(6)
+  expect(state.calls).toHaveLength(2)
+})
+
+test('the door and six portrait focal points stay inside their frames',async({page})=>{
+  await fixture(page)
+  await page.goto('/#/')
+  await expect(page.locator('.character-strip')).toHaveCount(6)
+  await page.locator('.character-strip').last().scrollIntoViewIfNeeded()
+  await page.evaluate(()=>Promise.all([...document.querySelectorAll('.character-strip img,.overview-hero img')].map(img=>img.decode())))
+  for(const width of [320,390,700,701,960,1121,1440,1920]){
+    await page.setViewportSize({width,height:844})
+    const errors=await page.evaluate(()=>{
+      const errors=[]
+      const focal={denji:[.46,.12],power:[.61,.27],aki:[.51,.43],makima:[.51,.29],reze:[.42,.23],himeno:[.82,.28]}
+      function projected(img,[x,y]){
+        const r=img.getBoundingClientRect()
+        const scale=Math.max(r.width/img.naturalWidth,r.height/img.naturalHeight)
+        const [px,py]=getComputedStyle(img).objectPosition.split(' ').map(v=>parseFloat(v)/100)
+        return [r.left+r.width*px+(x-px)*img.naturalWidth*scale,r.top+r.height*py+(y-py)*img.naturalHeight*scale]
+      }
+      const mobile=innerWidth<=700
+      for(const strip of document.querySelectorAll('.character-strip')){
+        const name=strip.dataset.character,r=strip.getBoundingClientRect()
+        const [x,y]=projected(strip.querySelector('img'),focal[name])
+        if(r.height<(mobile?68:96)||r.height>(mobile?88:136)||x<r.left||x>r.right||y<r.top+3||y>r.bottom-3)errors.push(name)
+      }
+      const hero=document.querySelector('.overview-hero').getBoundingClientRect()
+      const face=document.querySelector('.makima-art')
+      const scene=mobile?face:document.querySelector('.rooftop-skyline')
+      const title=document.querySelector('.poster-title').getBoundingClientRect()
+      for(const [x,y] of [projected(face,[.224,.468]),projected(scene,[.495,.41]),projected(scene,[.513,.63])]){
+        if(x<=hero.left||x>=title.left||y<=hero.top||y>=hero.bottom)errors.push('cover')
+      }
+      return errors
+    })
+    expect(errors,'width '+width).toEqual([])
+  }
+})
+
+test('English labels, long names and filtered counts leave status and measurements clear',async({page})=>{
+  const state=await fixture(page,{count:100})
+  state.config.default_language='en'
+  state.servers[0].name='Very long server name '.repeat(12)
+  state.servers[0].cpu=100
+  await page.goto('/#/')
+  await page.getByRole('button',{name:'Online',exact:true}).click()
+  await expect(page.locator('.count')).toHaveText('99 / 100')
+  for(const width of [320,390,701,961,1121,1440]){
+    await page.setViewportSize({width,height:844})
+    const errors=await page.evaluate(()=>{
+      const rect=s=>document.querySelector(s).getBoundingClientRect()
+      const errors=[]
+      if(rect('.server-name').right>rect('.status-chip').left)errors.push('status')
+      if(rect('.brand').right>rect('.admin-link').left)errors.push('settings')
+      for(const el of document.querySelectorAll('.count,.segmented button,.server-card:first-child .metric-line b')){
+        if(el.scrollWidth>el.clientWidth+1)errors.push(el.textContent)
+      }
+      if(document.documentElement.scrollWidth>innerWidth)errors.push('page width')
+      return errors
+    })
+    expect(errors,'width '+width).toEqual([])
+  }
+})
+
+test('gauges, axis labels and selected chart point use the same real measurements',async({page})=>{
+  const state=await fixture(page)
+  await page.setViewportSize({width:1440,height:1040})
+  await page.goto('/#/')
+  await expect(page.locator('.gauge-value').first()).toHaveAttribute('stroke-dasharray','71 100')
+  await page.locator('.server-name').first().click()
+  const chart=page.locator('.history-card').first()
+  await expect(chart.locator('.chart-time time')).toHaveCount(5)
+  const start=state.servers[0].last_updated-16*30000
+  const timestamps=await chart.locator('.chart-time time').evaluateAll(times=>times.map(t=>Date.parse(t.dateTime)))
+  expect(timestamps[0]).toBe(start)
+  expect(timestamps.at(-1)).toBe(start+15*30000)
+  for(const ts of timestamps)expect((ts-start)%30000).toBe(0)
+  const plot=chart.locator('.detail-plot-stage svg')
+  await plot.press('Home')
+  await expect(chart.getByRole('tooltip').locator('time')).toHaveAttribute('data-timestamp',String(start))
+  await expect(chart.getByRole('tooltip').locator('dd')).toHaveText('60 %')
+  const point=await chart.locator('.chart-selected-point').evaluate(p=>{
+    const m=p.transform.baseVal.getItem(0).matrix
+    return [m.e,m.f]
+  })
+  expect(point[0]).toBeCloseTo(4)
+  expect(point[1]).toBeCloseTo(44.8)
+  await plot.press('ArrowRight')
+  await expect(chart.locator('.chart-selected-point')).toHaveCount(0)
+  await expect(chart.getByRole('tooltip').locator('dd')).toHaveText('—')
+  expect(state.calls).toHaveLength(4)
+})
