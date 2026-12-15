@@ -104,22 +104,30 @@ test('refined appearance: themes, details, mobile, sparse data and text contrast
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
  expect(errors).toEqual([])
 })
-test('navigation is a single accessible gear and keeps long titles on one row',async({page})=>{
+test('navigation keeps theme toggle and accessible gear on one row with long titles',async({page})=>{
  const state=await backend(page)
  state.cfg.site_title='超长站点名称-ABCDEFGHIJKLMNOPQRSTUVWXYZ-ABCDEFGHIJKLMNOPQRSTUVWXYZ'
  for(const width of [1440,390,320]){
   await page.setViewportSize({width,height:844});await page.goto('/#/');await page.reload()
   const header=page.locator('.topbar'),gear=header.getByRole('link',{name:'管理',exact:true})
+  const toggle=header.getByRole('button',{name:'切换为浅色主题',exact:true})
+  await expect(toggle).toBeVisible();await expect(toggle).toHaveText('');await expect(toggle.locator('svg')).toBeVisible()
   await expect(gear).toBeVisible();await expect(gear).toHaveAttribute('href',base+'/admin#/admin')
   await expect(header.getByRole('link',{name:'概览',exact:true})).toHaveCount(0)
   await expect(header.getByRole('button',{name:'主题选项'})).toHaveCount(0)
   await expect(gear).toHaveText('');await expect(gear.locator('svg')).toBeVisible()
-  const brandBox=await header.locator('.brand').boundingBox(),gearBox=await gear.boundingBox()
+  const brandBox=await header.locator('.brand').boundingBox(),toggleBox=await toggle.boundingBox(),gearBox=await gear.boundingBox()
+  expect(toggleBox.width).toBeGreaterThanOrEqual(44);expect(toggleBox.height).toBeGreaterThanOrEqual(44)
   expect(gearBox.width).toBeGreaterThanOrEqual(44);expect(gearBox.height).toBeGreaterThanOrEqual(44)
+  expect(brandBox.x+brandBox.width).toBeLessThanOrEqual(toggleBox.x+1)
+  expect(toggleBox.x+toggleBox.width).toBeLessThanOrEqual(gearBox.x+1)
+  expect(Math.abs(brandBox.y+brandBox.height/2-toggleBox.y-toggleBox.height/2)).toBeLessThan(2)
   expect(Math.abs(brandBox.y+brandBox.height/2-gearBox.y-gearBox.height/2)).toBeLessThan(2)
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
  }
  await page.locator('.brand').focus();await page.keyboard.press('Tab')
+ await expect(page.getByRole('button',{name:'切换为浅色主题',exact:true})).toBeFocused()
+ await page.keyboard.press('Tab')
  await expect(page.getByRole('link',{name:'管理',exact:true})).toBeFocused()
  expect(state.requests.filter(r=>r.method==='POST')).toHaveLength(0)
 })

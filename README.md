@@ -54,7 +54,7 @@ npm run build
 {"density":"comfortable","accent":"#f26b38","showCharts":true}
 ```
 
-顶部保留首页链接和管理齿轮，主题设置继续由后台控制。`preferred_theme` 支持浅色、深色或跟随系统。`density: compact` 会收起列表分镜，`showCharts: false` 会关闭列表小图。黑白界面独立使用墨色和纸色，保留 `accent` 配置和 CSS 变量供自定义样式使用。自定义背景单独转为灰度，官方 Turnstile 组件保持原样。localStorage 仅用于平台 JWT 和按 Worker 隔离的 Turnstile 凭证，不作为主题选项的唯一存储。
+顶部保留首页链接、深浅色切换按钮和管理齿轮，其余主题设置继续由后台控制。`preferred_theme` 支持浅色、深色或跟随系统；访客点击顶部切换按钮会在本地 `localStorage.theme_preference` 保存个人深浅色偏好（与内置后台共用键名，不影响后台配置且不发起额外请求）。`density: compact` 会收起列表分镜，`showCharts: false` 会关闭列表小图。黑白界面独立使用墨色和纸色，保留 `accent` 配置和 CSS 变量供自定义样式使用。自定义背景单独转为灰度，官方 Turnstile 组件保持原样。localStorage 仅用于平台 JWT、按 Worker 隔离的 Turnstile 凭证和本地深浅色偏好，不作为主题选项的唯一存储。
 
 详情页绘图区支持鼠标悬停查看最近的真实样本，提示框显示完整采样日期、时分秒与各条曲线的值；缺失值显示 —，超时显示“超时”，零值正常显示。手机轻点选中、点击图表外关闭，不拦截纵向滚动。图表获得键盘焦点后用左右方向键逐个查看，Home/End 跳到首末样本，Escape 隐藏。实时更新保留所选时间，样本移出窗口或切换时间范围时清除选择。交互仅使用已加载的数据，不发起额外请求。
 

@@ -36,15 +36,16 @@ a{color:inherit;text-decoration:none}
 [data-theme=dark] .sticker{mix-blend-mode:normal;clip-path:polygon(1% 4%,25% 3%,26% 0,64% 4%,98% 1%,100% 41%,97% 74%,100% 96%,76% 99%,42% 96%,2% 100%,3% 45%)}
 .app-shell{width:min(100% - 40px,1560px);margin:auto;min-height:100vh;display:flex;flex-direction:column}
 main{flex:1}
-.topbar,.brand,.admin-link,.topbar nav{display:flex;align-items:center}
+.topbar,.brand,.theme-toggle,.admin-link,.topbar nav{display:flex;align-items:center}
 .topbar{justify-content:space-between;border-bottom:3px solid;gap:16px;height:54px}
 .brand,.summary strong,.metric-line b,.network-row b,.detail-speeds strong,.division-stamp,
 .server-name,.count,.region,.chapter,.character-strip span,footer b{font-family:var(--display);font-weight:900;line-height:1.08}
 .brand{gap:11px;font-size:clamp(27px,2.6vw,40px);letter-spacing:-.05em}
 .brand span,.card-subtitle,.server-name{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .brand-symbol{height:1em;width:1.9em;flex:none}
-.topbar nav{flex:none}
-.admin-link{width:44px;height:44px;justify-content:center}
+.topbar nav{flex:none;gap:4px}
+.theme-toggle,.admin-link{width:44px;height:44px;justify-content:center;background:transparent}
+.theme-toggle svg{width:26px;height:26px;stroke-width:2.1}
 .admin-link svg{width:31px;height:31px;stroke-width:2.1}
 .panel{background:var(--panel);border:var(--edge);box-shadow:var(--shadow)}
 .summary-grid,.server-grid,.chart-grid,.detail-stats,.detail-network-grid{display:grid;gap:var(--gap)}
@@ -125,7 +126,7 @@ main{flex:1}
 .segmented{display:flex;flex:1.2}
 .segmented button{flex:1;min-height:38px;font-size:16px}
 .segmented button+button{border-left:1px solid var(--text)}
-.segmented button.selected,.admin-link:hover,.empty button,.gate button,.error-banner button,.pause-banner button{background:var(--text);color:var(--panel)}
+.segmented button.selected,.theme-toggle:hover,.admin-link:hover,.empty button,.gate button,.error-banner button,.pause-banner button{background:var(--text);color:var(--panel)}
 .segmented button:focus-visible{outline-color:currentColor;outline-offset:-5px}
 .sort-field,.search-field{padding-inline:10px;gap:7px}
 .sort-field{flex:0 0 auto}
@@ -370,8 +371,10 @@ footer b{transform:skew(-13deg);font-size:15px;padding:6px 13px;color:var(--pane
 @media (max-width:700px){
   :root{--gap:11px;--pad:10px;--offset:2px}
   .app-shell{width:calc(100% - 24px)}
-  .topbar{height:49px;border-width:3px}
+  .topbar{height:49px;border-width:3px;gap:8px}
   .brand{gap:7px;font-size:28px}
+  .topbar nav{gap:2px}
+  .theme-toggle svg{width:23px;height:23px}
   .admin-link{margin-right:-6px}
   .admin-link svg{width:27px;height:27px}
   .server-grid,.chart-grid,.detail-network-grid{grid-template-columns:minmax(0,1fr)}

@@ -348,7 +348,7 @@ test('English labels, long names and filtered counts leave status and measuremen
       const rect=s=>document.querySelector(s).getBoundingClientRect()
       const errors=[]
       if(rect('.server-name').right>rect('.status-chip').left)errors.push('status')
-      if(rect('.brand').right>rect('.admin-link').left)errors.push('settings')
+      if(rect('.brand').right>rect('.theme-toggle').left || rect('.theme-toggle').right>rect('.admin-link').left)errors.push('settings')
       for(const el of document.querySelectorAll('.count,.segmented button,.server-card:first-child .metric-line b')){
         if(el.scrollWidth>el.clientWidth+1)errors.push(el.textContent)
       }
@@ -386,4 +386,35 @@ test('gauges, axis labels and selected chart point use the same real measurement
   await expect(chart.locator('.chart-selected-point')).toHaveCount(0)
   await expect(chart.getByRole('tooltip').locator('dd')).toHaveText('—')
   expect(state.calls).toHaveLength(4)
+})
+
+test('topbar theme toggle switches light/dark locally, persists on reload, and honors auto mode',async({page})=>{
+  const state=await fixture(page,{theme:'dark'})
+  await page.goto('/#/')
+  await expect(page.locator('html')).toHaveAttribute('data-theme','dark')
+  const before=state.calls.length
+  await page.getByRole('button',{name:'切换为浅色主题',exact:true}).click()
+  await expect(page.locator('html')).toHaveAttribute('data-theme','light')
+  expect(await page.evaluate(()=>localStorage.getItem('theme_preference'))).toBe('light')
+  expect(state.calls).toHaveLength(before)
+
+  await page.reload()
+  await expect(page.locator('html')).toHaveAttribute('data-theme','light')
+  await page.locator('.server-name').first().click()
+  await expect(page.locator('.detail-stats')).toBeVisible()
+  await page.getByRole('button',{name:'切换为深色主题',exact:true}).click()
+  await expect(page.locator('html')).toHaveAttribute('data-theme','dark')
+  expect(await page.evaluate(()=>localStorage.getItem('theme_preference'))).toBe('dark')
+
+  state.config.default_language='en'
+  await page.evaluate(()=>localStorage.setItem('theme_preference','auto'))
+  await page.emulateMedia({colorScheme:'light'})
+  await page.reload()
+  await expect(page.locator('html')).toHaveAttribute('data-theme','light')
+  await expect(page.getByRole('button',{name:'Switch to dark theme',exact:true})).toBeVisible()
+  await page.emulateMedia({colorScheme:'dark'})
+  await expect(page.locator('html')).toHaveAttribute('data-theme','dark')
+  await page.getByRole('button',{name:'Switch to light theme',exact:true}).click()
+  await expect(page.locator('html')).toHaveAttribute('data-theme','light')
+  expect(await page.evaluate(()=>localStorage.getItem('theme_preference'))).toBe('light')
 })
